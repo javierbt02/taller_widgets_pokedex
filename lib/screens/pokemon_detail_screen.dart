@@ -33,6 +33,8 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import 'package:flutter/material.dart';
+import '../services/poke_service.dart';
+import '../models/pokemon.dart';
 
 // ── Colores del tema Pokédex ──────────────────────────────────────────────────
 const kPokeRed = Color(0xFFCC0000);
@@ -42,62 +44,48 @@ const kCardBg = Color(0xFF16213E);
 const kTextLight = Color(0xFFE0E0E0);
 const kTextMuted = Color(0xFF9E9E9E);
 
-// ── Modelo de datos. Si completaste el taller de Dart, puedes importar tu Pokemon class aquí.
+class PokemonDetailScreen extends StatefulWidget {
+  final String idONombre; // ← Cambio: recibe String en lugar de PokemonData
 
-class PokemonData {
-  final int id;
-  final String name;
-  final String imageUrl;
-  final List<String> types;
-  final double height; // en metros
-  final double weight; // en kg
-  final int baseXp;
-  final List<Map<String, dynamic>> stats;
+  const PokemonDetailScreen({super.key, required this.idONombre});
 
-  const PokemonData({
-    required this.id,
-    required this.name,
-    required this.imageUrl,
-    required this.types,
-    required this.height,
-    required this.weight,
-    required this.baseXp,
-    required this.stats,
-  });
+  @override
+  State<PokemonDetailScreen> createState() => _PokemonDetailScreenState();
 }
 
-// Datos de prueba — reemplaza con tu integración de la API en la Fase final
+class _PokemonDetailScreenState extends State<PokemonDetailScreen> {
+  late Future<Pokemon> _pokemonFuture;
+  final PokeService _pokeService = PokeService();
 
-const kPikachuData = PokemonData(
-  id: 25,
-  name: 'pikachu',
-  imageUrl:
-      'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/25.png',
-  types: ['electric'],
-  height: 0.4,
-  weight: 6.0,
-  baseXp: 112,
-  stats: [
-    {'name': 'hp', 'value': 35},
-    {'name': 'attack', 'value': 55},
-    {'name': 'defense', 'value': 40},
-    {'name': 'speed', 'value': 50},
-  ],
-);
+  @override
+  void initState() {
+    super.initState();
+    _cargarPokemon();
+  }
 
-class PokemonDetailScreen extends StatelessWidget {
-  final PokemonData pokemon;
-  const PokemonDetailScreen({super.key, required this.pokemon});
+  void _cargarPokemon() {
+    _pokemonFuture = _pokeService.obtenerPokemon(widget.idONombre);
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      // =============================================================
+      // FASE 2 — Scaffold + AppBar
+      // =============================================================
+      // AppBar configurado:
+      // - title: 'Pokédex' en blanco y negrita
+      // - actions: IconButton con Icons.favorite_border
+      // - centerTitle: true
       appBar: AppBar(
-        title: const Text('Pokédex',
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+        title: const Text(
+          'Pokédex',
+          style: TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
         centerTitle: true,
-        backgroundColor: kPokeRed,
-        foregroundColor: Colors.white,
         actions: [
           IconButton(
             icon: const Icon(Icons.favorite_border, color: Colors.white),
@@ -105,117 +93,256 @@ class PokemonDetailScreen extends StatelessWidget {
           ),
         ],
       ),
-      body: SingleChildScrollView(
-        child: Column(
-          children: [
-            // Imagen del Pokémon
-            Image.network(
-              pokemon.imageUrl,
-              height: 220,
-              fit: BoxFit.contain,
-              loadingBuilder: (context, child, progress) {
-                if (progress == null) return child;
-                return const SizedBox(
-                  height: 220,
-                  child: Center(
-                      child: CircularProgressIndicator(color: kPokeYellow)),
-                );
-              },
-              errorBuilder: (context, error, stackTrace) {
-                return const Icon(Icons.error, size: 50, color: Colors.red);
-              },
-            ),
+      // PISTA AppBar:
+      // AppBar(
+      //   title: const Text('Pokédex',
+      //     style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+      //   centerTitle: true,
+      //   actions: [
+      //     IconButton(
+      //       icon: const Icon(Icons.favorite_border, color: Colors.white),
+      //       onPressed: () {},
+      //     ),
+      //   ],
+      // )
 
-            // Padding con la información del Pokémon
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
+      // =============================================================
+      // FASE 8 — FutureBuilder para manejar estados de carga/error/éxito
+      // =============================================================
+      body: FutureBuilder<Pokemon>(
+        future: _pokemonFuture,
+        builder: (context, snapshot) {
+          // Estado 1: Cargando
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  // FASE 2: ID del Pokémon
+                  CircularProgressIndicator(color: kPokeYellow),
+                  SizedBox(height: 16),
                   Text(
-                    '#${pokemon.id.toString().padLeft(3, '0')}',
-                    style: const TextStyle(color: kTextMuted, fontSize: 14),
+                    'Buscando Pokémon...',
+                    style: TextStyle(color: kTextMuted),
                   ),
-                  const SizedBox(height: 4),
-                  
-                  // FASE 3: Nombre y tipos
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
-                        child: Text(
+                ],
+              ),
+            );
+          }
+
+          // Estado 2: Error
+          if (snapshot.hasError) {
+            return Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(
+                    Icons.pest_control_outlined,
+                    size: 80,
+                    color: kTextMuted,
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    '❌ ${snapshot.error}',
+                    style: const TextStyle(
+                      color: kTextLight,
+                      fontSize: 16,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 24),
+                  ElevatedButton.icon(
+                    onPressed: () {
+                      setState(() {
+                        _cargarPokemon();
+                      });
+                    },
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('REINTENTAR'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: kPokeRed,
+                      foregroundColor: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  TextButton(
+                    onPressed: () {
+                      Navigator.pop(context);
+                    },
+                    child: const Text(
+                      '← VOLVER A BUSCAR',
+                      style: TextStyle(color: kTextMuted),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }
+
+          // Estado 3: Datos cargados exitosamente
+          if (snapshot.hasData) {
+            final pokemon = snapshot.data!;
+
+            // =============================================================
+            // FASE 7 — Scroll + integración completa
+            // =============================================================
+            // Envuelve el Column del body en un SingleChildScrollView
+            return SingleChildScrollView(
+              child: Column(
+                children: [
+                  // =========================================================
+                  // FASE 3 — Image: mostrar la imagen del Pokémon
+                  // =========================================================
+                  // Imagen del Pokémon desde URL
+                  // - url: pokemon.imageUrl
+                  // - height: 220
+                  // - fit: BoxFit.contain
+                  // - loadingBuilder: muestra CircularProgressIndicator mientras carga
+                  // - errorBuilder: muestra Icon(Icons.catching_pokemon) si falla
+                  Image.network(
+                    pokemon.imageUrl,
+                    height: 220,
+                    fit: BoxFit.contain,
+                    loadingBuilder: (context, child, progress) {
+                      if (progress == null) return child;
+                      return const SizedBox(
+                        height: 220,
+                        child: Center(
+                          child: CircularProgressIndicator(color: kPokeYellow),
+                        ),
+                      );
+                    },
+                    errorBuilder: (context, error, stack) => const Icon(
+                      Icons.catching_pokemon,
+                      size: 80,
+                      color: kPokeYellow,
+                    ),
+                  ),
+                  // PISTA Image.network con loadingBuilder:
+                  //
+                  // Image.network(
+                  //   pokemon.imageUrl,
+                  //   height: 220,
+                  //   fit: BoxFit.contain,
+                  //   loadingBuilder: (context, child, progress) {
+                  //     if (progress == null) return child;
+                  //     return const SizedBox(
+                  //       height: 220,
+                  //       child: Center(child: CircularProgressIndicator(color: kPokeYellow)),
+                  //     );
+                  //   },
+                  //   errorBuilder: (context, error, stack) =>
+                  //     const Icon(Icons.catching_pokemon, size: 80, color: kPokeYellow),
+                  // )
+
+                  // =========================================================
+                  // FASE 4 — Padding + Text: nombre e ID
+                  // =========================================================
+                  // Agrega debajo de la imagen, dentro del Column
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // FASE 4a: ID con formato '#025'
+                        Text(
+                          '#${pokemon.id.toString().padLeft(3, '0')}',
+                          style: const TextStyle(
+                            color: kTextMuted,
+                            fontSize: 14,
+                          ),
+                        ),
+
+                        // FASE 4b: nombre en mayúsculas
+                        Text(
                           pokemon.name.toUpperCase(),
                           style: const TextStyle(
-                            fontSize: 28,
+                            fontSize: 32,
                             fontWeight: FontWeight.bold,
                             color: kTextLight,
                           ),
                         ),
-                      ),
-                      // FASE 6 - Widget 1: TypeChip
-                      Wrap(
-                        spacing: 8,
-                        children: pokemon.types
-                            .map((type) => _TypeChip(type: type))
-                            .toList(),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            
-            const SizedBox(height: 16),
-            
-            // FASE 4 y 5: Tarjeta de información con Stats
-            Container(
-              margin: const EdgeInsets.all(24),
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: kCardBg,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.white12),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // FASE 4 - Datos principales del Pokémon (Info Items)
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
-                    children: [
-                      _InfoItem(label: 'Altura', value: '${pokemon.height}m'),
-                      _InfoItem(label: 'Peso', value: '${pokemon.weight}kg'),
-                      _InfoItem(label: 'XP base', value: '${pokemon.baseXp}'),
-                    ],
-                  ),
-                  
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 16),
-                    child: Divider(color: Colors.white12),
-                  ),
-                  
-                  // FASE 5 - Stats con barras de progreso
-                  const Text(
-                    'Stats',
-                    style: TextStyle(
-                      color: kTextMuted,
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
+
+                        // FASE 4c: tipos como Chips (implementado en Fase 6)
+                        const SizedBox(height: 12),
+                        Wrap(
+                          spacing: 8,
+                          children: pokemon.types
+                              .map((type) => _TypeChip(type: type))
+                              .toList(),
+                        ),
+
+                        // =====================================================
+                        // FASE 5 — Container: tarjeta de estadísticas
+                        // =====================================================
+                        Container(
+                          margin: const EdgeInsets.all(24),
+                          padding: const EdgeInsets.all(20),
+                          decoration: BoxDecoration(
+                            color: kCardBg,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: Colors.white12),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              // FASE 5a: fila de datos básicos (altura, peso, XP)
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceAround,
+                                children: [
+                                  _InfoItem(
+                                    label: 'ALTURA',
+                                    value: '${pokemon.height / 10} m',
+                                    icon: Icons.straighten,
+                                  ),
+                                  _InfoItem(
+                                    label: 'PESO',
+                                    value: '${pokemon.weight / 10} kg',
+                                    icon: Icons.monitor_weight,
+                                  ),
+                                  _InfoItem(
+                                    label: 'XP BASE',
+                                    value: pokemon.base_experience.toString(),
+                                    icon: Icons.star,
+                                  ),
+                                ],
+                              ),
+
+                              // FASE 5b: separador
+                              const Padding(
+                                padding: EdgeInsets.symmetric(vertical: 16),
+                                child: Divider(color: Colors.white12),
+                              ),
+
+                              // FASE 5c: sección de stats
+                              const Text(
+                                'ESTADÍSTICAS BASE',
+                                style: TextStyle(
+                                  color: kTextMuted,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+
+                              // Lista de barras de estadísticas
+                              ...pokemon.statsMap.map((stat) => _StatBar(
+                                    name: stat['name'] as String,
+                                    value: stat['value'] as int,
+                                  )),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  
-                  // FASE 6 - Widget 3: StatBar para cada estadística
-                  ...pokemon.stats.map((stat) => _StatBar(
-                    name: stat['name'] as String,
-                    value: stat['value'] as int,
-                  )),
                 ],
               ),
-            ),
-          ],
-        ),
+            );
+          }
+
+          return const SizedBox();
+        },
       ),
     );
   }
@@ -225,20 +352,7 @@ class PokemonDetailScreen extends StatelessWidget {
 // FASE 6 — Widgets Personalizados
 // ─────────────────────────────────────────────────────────────────────────────
 
-// ── Widget 1: _TypeChip ───────────────────────────────────────────────────────
-// Muestra el tipo del Pokémon como una pastilla de color.
-// Uso: _TypeChip(type: 'electric')
-// Salida visual:  ⚡ electric  (fondo amarillo, texto oscuro)
-//
-// Colores sugeridos por tipo:
-//   fire     → Colors.deepOrange
-//   water    → Colors.blue
-//   electric → Colors.amber
-//   grass    → Colors.green
-//   psychic  → Colors.pink
-//   normal   → Colors.grey
-//   (default → Colors.purple)
-
+// Widget 1: _TypeChip - Muestra el tipo del Pokémon como pastilla de color
 class _TypeChip extends StatelessWidget {
   final String type;
   const _TypeChip({required this.type});
@@ -257,6 +371,30 @@ class _TypeChip extends StatelessWidget {
         return Colors.pink;
       case 'normal':
         return Colors.grey;
+      case 'poison':
+        return Colors.purple;
+      case 'ground':
+        return Colors.brown;
+      case 'flying':
+        return Colors.lightBlue;
+      case 'bug':
+        return Colors.lime;
+      case 'rock':
+        return Colors.grey.shade600;
+      case 'ghost':
+        return Colors.indigo;
+      case 'dragon':
+        return Colors.orange;
+      case 'dark':
+        return Colors.grey.shade800;
+      case 'steel':
+        return Colors.blueGrey;
+      case 'fairy':
+        return Colors.pink.shade200;
+      case 'fighting':
+        return Colors.red.shade900;
+      case 'ice':
+        return Colors.cyan;
       default:
         return Colors.purple;
     }
@@ -265,83 +403,57 @@ class _TypeChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
         color: _colorForType(type),
         borderRadius: BorderRadius.circular(20),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Icono según el tipo
-          Icon(
-            _getIconForType(type),
-            size: 14,
-            color: Colors.black87,
-          ),
-          const SizedBox(width: 4),
-          Text(
-            type,
-            style: const TextStyle(
-              color: Colors.black87,
-              fontWeight: FontWeight.bold,
-              fontSize: 12,
-            ),
-          ),
-        ],
+      child: Text(
+        type.toUpperCase(),
+        style: const TextStyle(
+          color: Colors.white,
+          fontWeight: FontWeight.bold,
+          fontSize: 12,
+        ),
       ),
     );
   }
-
-  IconData _getIconForType(String type) {
-    switch (type.toLowerCase()) {
-      case 'fire':
-        return Icons.local_fire_department;
-      case 'water':
-        return Icons.water_drop;
-      case 'electric':
-        return Icons.flash_on;
-      case 'grass':
-        return Icons.grass;
-      case 'psychic':
-        return Icons.psychology;
-      default:
-        return Icons.circle;
-    }
-  }
 }
 
-// ── Widget 2: _InfoItem ────────────────────────────────────────────────────────
-// Muestra un dato con su etiqueta arriba y valor abajo.
-// Uso: _InfoItem(label: 'Altura', value: '0.4m')
-// Salida visual:
-//   Altura        ← label pequeño gris
-//   0.4m          ← value grande blanco
-
+// Widget 2: _InfoItem - Muestra un dato con etiqueta arriba y valor abajo
 class _InfoItem extends StatelessWidget {
   final String label;
   final String value;
-  const _InfoItem({required this.label, required this.value});
+  final IconData icon;
+
+  const _InfoItem({
+    required this.label,
+    required this.value,
+    required this.icon,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
+        Icon(icon, color: kPokeYellow, size: 24),
+        const SizedBox(height: 8),
         Text(
-          label,
+          value,
           style: const TextStyle(
-            fontSize: 11,
-            color: kTextMuted,
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+            color: kTextLight,
           ),
         ),
         const SizedBox(height: 4),
         Text(
-          value,
+          label,
           style: const TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-            color: kTextLight,
+            fontSize: 10,
+            color: kTextMuted,
+            fontWeight: FontWeight.w600,
           ),
         ),
       ],
@@ -349,12 +461,7 @@ class _InfoItem extends StatelessWidget {
   }
 }
 
-// ── Widget 3: _StatBar ────────────────────────────────────────────────────────
-// Muestra el nombre de un stat + una barra de progreso + el valor numérico.
-// Uso: _StatBar(name: 'hp', value: 35)
-// Salida visual:
-//   hp    ████████░░░░░░░░  35
-
+// Widget 3: _StatBar - Muestra nombre, barra de progreso y valor numérico
 class _StatBar extends StatelessWidget {
   final String name;
   final int value;
@@ -366,70 +473,207 @@ class _StatBar extends StatelessWidget {
     return Colors.redAccent;
   }
 
-  String _formatStatName(String name) {
+  String _displayName() {
     switch (name.toLowerCase()) {
       case 'hp':
         return 'HP';
       case 'attack':
-        return 'ATK';
+        return 'ATAQUE';
       case 'defense':
-        return 'DEF';
+        return 'DEFENSA';
       case 'special-attack':
-        return 'SP.ATK';
+        return 'ATAQUE ESP.';
       case 'special-defense':
-        return 'SP.DEF';
+        return 'DEFENSA ESP.';
       case 'speed':
-        return 'SPD';
+        return 'VELOCIDAD';
       default:
-        return name.toUpperCase().substring(0, 3);
+        return name.toUpperCase();
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final double maxStat = 255.0; // Máximo valor posible en Pokémon
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Row(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            width: 60,
-            child: Text(
-              _formatStatName(name),
-              style: const TextStyle(
-                color: kTextMuted,
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                _displayName(),
+                style: const TextStyle(
+                  color: kTextMuted,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
-            ),
+              Text(
+                value.toString(),
+                style: const TextStyle(
+                  color: kTextLight,
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
           ),
-          
-          Expanded(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(
-                value: value / 150, // normalizar sobre 150 (max stat razonable)
-                backgroundColor: Colors.white12,
-                valueColor: AlwaysStoppedAnimation(_barColor()),
-                minHeight: 8,
-              ),
-            ),
-          ),
-          
-          const SizedBox(width: 8),
-          
-          SizedBox(
-            width: 35,
-            child: Text(
-              value.toString(),
-              textAlign: TextAlign.right,
-              style: const TextStyle(
-                color: kTextLight,
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-              ),
+          const SizedBox(height: 4),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: value / maxStat,
+              backgroundColor: Colors.white24,
+              valueColor: AlwaysStoppedAnimation(_barColor()),
+              minHeight: 6,
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// FASE 8 (RETO) — HomeScreen (Pantalla de inicio para buscar Pokémon)
+// ─────────────────────────────────────────────────────────────────────────────
+// La pantalla de inicio tiene un TextField para escribir el nombre
+// y un botón que navega a PokemonDetailScreen con Navigator.push()
+// ─────────────────────────────────────────────────────────────────────────────
+
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  final TextEditingController _searchController = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _buscarPokemon() {
+    final busqueda = _searchController.text.trim().toLowerCase();
+    if (busqueda.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('✨ ¡Escribe un nombre o número de Pokémon!'),
+          backgroundColor: kPokeRed,
+        ),
+      );
+      return;
+    }
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => PokemonDetailScreen(idONombre: busqueda),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color.fromARGB(255, 204, 0, 0),
+      appBar: AppBar(
+        title: const Text(
+          'Pokédex',
+          style: TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        centerTitle: true,
+        backgroundColor: kPokeRed,
+        elevation: 0,
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(24.0),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(
+              Icons.search,
+              size: 80,
+              color: kPokeYellow,
+            ),
+            const SizedBox(height: 20),
+            const Text(
+              'Busca tu Pokémon',
+              style: TextStyle(
+                color: kTextLight,
+                fontSize: 22,
+                fontWeight: FontWeight.bold,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 28),
+            TextField(
+              controller: _searchController,
+              style: const TextStyle(
+                  color: Color.fromARGB(255, 65, 65, 65), fontSize: 16),
+              decoration: InputDecoration(
+                hintText: 'pikachu, charizard, 25',
+                hintStyle: const TextStyle(
+                    color: Color.fromARGB(255, 65, 65, 65), fontSize: 14),
+                prefixIcon: const Icon(Icons.search, color: kPokeYellow),
+                filled: true,
+                fillColor: const Color.fromARGB(255, 255, 255, 255),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: BorderSide.none,
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: BorderSide.none,
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: const BorderSide(color: kPokeYellow, width: 2),
+                ),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 16,
+                ),
+              ),
+              textInputAction: TextInputAction.search,
+              onSubmitted: (_) => _buscarPokemon(),
+            ),
+            const SizedBox(height: 20),
+            SizedBox(
+              width: double.infinity,
+              height: 52,
+              child: ElevatedButton(
+                onPressed: _buscarPokemon,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: kPokeYellow,
+                  foregroundColor: Colors.black87,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  elevation: 0,
+                ),
+                child: const Text(
+                  'BUSCAR',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                    letterSpacing: 1,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

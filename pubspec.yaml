@@ -1,13 +1,21 @@
 name: taller_widgets
-description: Taller Flutter — Pantalla de detalle Pokémon
-version: 1.0.0
-
+description: Taller de Widgets Flutter - Pokédex
+publish_to: 'none'
+ 
+version: 1.0.0+1
+ 
 environment:
   sdk: '>=3.0.0 <4.0.0'
-
+ 
 dependencies:
   flutter:
     sdk: flutter
-
+  http: ^1.2.0         
+  cupertino_icons: ^1.0.6
+ 
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+ 
 flutter:
   uses-material-design: true

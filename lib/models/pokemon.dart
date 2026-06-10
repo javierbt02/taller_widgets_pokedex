@@ -46,3 +46,10 @@ class Pokemon {
         .map((a) => a['ability']['name'] as String)
         .toList();
   }
+
+  String get imageUrl =>
+      'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/$_id.png';
+
+  List<Map<String, dynamic>> get statsMap =>
+      _stats.map((s) => {'name': s.nombre, 'value': s.valor}).toList();
+}
